@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PopUp3D — Turn any photo into 3D</title>
+    <link rel="stylesheet" href="style.css" />
+
+    <!-- Import Map for Three.js & Transformers.js ES Modules via CDN -->
+    <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/",
+        "@huggingface/transformers": "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.4.0/+esm"
+      }
+    }
+  </script>
+</head>
+
+<body data-theme="plum">
+    <div class="app-wrapper">
+        <header class="hero">
+            <div class="hero-top">
+                <h1 class="title">PopUp3D</h1>
+                <button id="helpBtn" class="help-btn" aria-label="Show welcome guide" title="How it works">?</button>
+            </div>
+            <p class="subtitle">Turn any photo into 3D</p>
+        </header>
+
+        <!-- Welcome Guide Modal -->
+        <div id="welcomeModal" class="modal-backdrop">
+            <div class="card modal-card" role="dialog" aria-labelledby="guideTitle">
+                <div class="modal-header">
+                    <h2 id="guideTitle">Welcome to PopUp3D</h2>
+                    <button id="closeGuideBtn" class="modal-close" aria-label="Close guide">&times;</button>
+                </div>
+                <ol class="guide-steps">
+                    <li>1. upload a photo .</li>
+                    <li>2 : Wait for the AI.</li>
+                    <li>3. Drag to relocate your 3D photo .</li>
+                </ol>
+                <p class="privacy-note modal-privacy">🔒 Your photo never leaves your device</p>
+                <button id="startGuideBtn" class="btn btn-gradient">Got it, let's go!</button>
+            </div>
+        </div>
+
+        <main class="workspace">
+            <!-- Controls & Upload Card -->
+            <aside class="card sidebar">
+                <div id="dropZone" class="drop-zone" tabindex="0">
+                    <input type="file" id="fileInput" accept="image/*" hidden />
+                    <div class="drop-icon">🖼️</div>
+                    <p class="drop-text"><strong>Click to upload</strong> or drag & drop</p>
+                    <span class="drop-hint">Auto-downscaled to 512px for AI</span>
+                </div>
+
+                <button id="sampleBtn" class="btn btn-gradient">
+                    ✨ Try sample photo
+                </button>
+
+                <p class="privacy-note">🔒 Your photo never leaves your device</p>
+
+                <!-- AI Model Download Progress -->
+                <div id="modelProgressBox" class="progress-box hidden">
+                    <div class="progress-header">
+                        <span>Downloading AI model , only the first time .</span>
+                        <span id="progressPercent">0%</span>
+                    </div>
+                    <div class="progress-track">
+                        <div id="progressBar" class="progress-fill"></div>
+                    </div>
+                </div>
+
+                <!-- Depth Map Preview -->
+                <div id="depthPreviewBox" class="depth-preview-box hidden">
+                    <div class="preview-header">
+                        <span>AI Depth Map</span>
+                        <span id="backendBadge" class="backend-badge">WebGPU</span>
+                    </div>
+                    <canvas id="depthPreviewCanvas"></canvas>
+                </div>
+
+                <div class="controls">
+                    <!-- View Mode Segmented Control -->
+                    <div class="control-group">
+                        <div class="control-header">
+                            <label>View Mode</label>
+                        </div>
+                        <div class="segmented-control" role="group" aria-label="3D View Mode">
+                            <button type="button" class="seg-btn active" data-mode="solid">Solid</button>
+                            <button type="button" class="seg-btn" data-mode="wireframe">Wireframe</button>
+                            <button type="button" class="seg-btn" data-mode="points">Point Cloud</button>
+                        </div>
+                    </div>
+
+                    <!-- 3 Background Themes -->
+                    <div class="control-group">
+                        <div class="control-header">
+                            <label>Background Theme</label>
+                        </div>
+                        <div class="theme-switcher" role="group" aria-label="Background Theme">
+                            <button type="button" class="theme-btn active" data-theme="plum">
+                                <span class="swatch swatch-plum"></span>Sunset Plum
+                            </button>
+                            <button type="button" class="theme-btn" data-theme="midnight">
+                                <span class="swatch swatch-midnight"></span>Midnight
+                            </button>
+                            <button type="button" class="theme-btn" data-theme="studio">
+                                <span class="swatch swatch-studio"></span>Studio Light
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="control-group">
+                        <div class="control-header">
+                            <label for="depthSlider">Depth Strength</label>
+                            <span id="depthValue">0.45</span>
+                        </div>
+                        <input type="range" id="depthSlider" min="0" max="1.2" step="0.02" value="0.45" />
+                    </div>
+
+                    <div class="control-group">
+                        <div class="control-header">
+                            <label for="smoothSlider">Surface Smoothness</label>
+                            <span id="smoothValue">1</span>
+                        </div>
+                        <input type="range" id="smoothSlider" min="0" max="6" step="1" value="1" />
+                    </div>
+
+                    <div class="control-group toggle-row">
+                        <label for="invertDepthToggle">Invert Depth</label>
+                        <input type="checkbox" id="invertDepthToggle" />
+                    </div>
+
+                    <div class="control-group toggle-row">
+                        <label for="autoRotateToggle">Slow Auto-Rotate</label>
+                        <input type="checkbox" id="autoRotateToggle" checked />
+                    </div>
+                </div>
+
+                <!-- Export & Reset Actions -->
+                <div class="action-stack">
+                    <div class="export-row">
+                        <button id="downloadGlbBtn" class="btn btn-gradient">
+                            📦 Download GLB
+                        </button>
+                        <button id="downloadPngBtn" class="btn btn-secondary">
+                            📸 Download PNG
+                        </button>
+                    </div>
+
+                    <button id="resetBtn" class="btn btn-secondary">
+                        ↺ Reset
+                    </button>
+                </div>
+            </aside>
+
+            <!-- 3D Viewport Card -->
+            <section class="card canvas-card">
+                <div id="canvasContainer" class="canvas-container"></div>
+
+                <!-- Loading Overlay -->
+                <div id="loader" class="overlay hidden">
+                    <div class="spinner"></div>
+                    <p id="loaderText">Estimating Depth with AI...</p>
+                </div>
+
+                <!-- Friendly Error Overlay -->
+                <div id="errorOverlay" class="overlay hidden">
+                    <div class="error-box">
+                        <div class="error-icon">⚠️</div>
+                        <p id="errorMessage">Something went wrong while building your 3D photo.</p>
+                        <button id="retryBtn" class="btn btn-gradient">Retry</button>
+                    </div>
+                </div>
+
+                <div class="canvas-badge">
+                    best viewed from the front • Drag to Orbit • Scroll to Zoom
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script type="module" src="script.js"></script>
+</body>
+
+</html>
